@@ -39,11 +39,25 @@ class VarianceDetector:
         threshold: float = 0.5,
     ) -> dict:
         if not historical_counts:
-            return {"is_anomaly": False, "reason": "No historical data"}
+            return {
+                "is_anomaly": False,
+                "current_count": current_count,
+                "historical_average": 0,
+                "deviation_pct": 0,
+                "threshold_pct": round(threshold * 100, 2),
+                "reason": "No historical data",
+            }
 
         avg = sum(historical_counts) / len(historical_counts)
         if avg == 0:
-            return {"is_anomaly": current_count > 0, "reason": "Historical average is 0"}
+            return {
+                "is_anomaly": current_count > 0,
+                "current_count": current_count,
+                "historical_average": 0,
+                "deviation_pct": 100.0 if current_count > 0 else 0,
+                "threshold_pct": round(threshold * 100, 2),
+                "reason": "Historical average is 0",
+            }
 
         deviation = abs(current_count - avg) / avg
 

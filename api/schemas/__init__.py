@@ -19,7 +19,12 @@ from api.schemas.contracts import (
     ContractValidationResponse,
 )
 from api.schemas.lineage import LineageCreate, LineageResponse
-from api.schemas.variance import SchemaDriftRequest, VolumeAnomalyRequest
+from api.schemas.variance import (
+    SchemaDriftRequest,
+    SchemaDriftResponse,
+    VolumeAnomalyRequest,
+    VolumeAnomalyResponse,
+)
 
 __all__ = [
     "PipelineCreate",
@@ -39,5 +44,7 @@ __all__ = [
     "LineageCreate",
     "LineageResponse",
     "SchemaDriftRequest",
+    "SchemaDriftResponse",
     "VolumeAnomalyRequest",
+    "VolumeAnomalyResponse",
 ]

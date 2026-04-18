@@ -22,7 +22,10 @@ class QualityRuleCreate(BaseModel):
 class QualityRuleUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
+    rule_type: Optional[str] = None
     severity: Optional[str] = None
+    table_name: Optional[str] = None
+    column_name: Optional[str] = None
     expression: Optional[str] = None
     parameters: Optional[dict] = None
     threshold: Optional[float] = None

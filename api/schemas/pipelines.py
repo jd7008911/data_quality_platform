@@ -18,10 +18,12 @@ class PipelineCreate(BaseModel):
 class PipelineUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
+    source_type: Optional[str] = None
     source_config: Optional[dict] = None
+    destination_type: Optional[str] = None
     destination_config: Optional[dict] = None
     schedule: Optional[str] = None
-    status: Optional[str] = None
+    status: Optional[str] = Field(None, pattern=r'^(active|paused|archived)$')
     is_idempotent: Optional[bool] = None
 
 

@@ -18,6 +18,7 @@ class DataContractCreate(BaseModel):
 class DataContractUpdate(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
+    table_name: Optional[str] = None
     schema_definition: Optional[dict] = None
     volume_min: Optional[int] = None
     volume_max: Optional[int] = None

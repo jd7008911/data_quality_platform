@@ -27,10 +27,12 @@ export interface PipelineCreate {
 export interface PipelineUpdate {
   name?: string
   description?: string
+  source_type?: string
   source_config?: Record<string, unknown>
+  destination_type?: string
   destination_config?: Record<string, unknown>
   schedule?: string
-  status?: string
+  status?: 'active' | 'paused' | 'archived'
   is_idempotent?: boolean
 }
 
@@ -83,7 +85,10 @@ export interface QualityRuleCreate {
 export interface QualityRuleUpdate {
   name?: string
   description?: string
+  rule_type?: string
   severity?: string
+  table_name?: string
+  column_name?: string
   expression?: string
   parameters?: Record<string, unknown>
   threshold?: number
@@ -147,6 +152,7 @@ export interface DataContractCreate {
 export interface DataContractUpdate {
   name?: string
   description?: string
+  table_name?: string
   schema_definition?: Record<string, unknown>
   volume_min?: number | null
   volume_max?: number | null
@@ -202,6 +208,8 @@ export interface VolumeAnomalyResult {
   current_count: number
   historical_average: number
   deviation_pct: number
+  threshold_pct: number
+  reason?: string
 }
 
 export interface HealthResponse {

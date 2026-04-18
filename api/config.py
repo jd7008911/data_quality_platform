@@ -1,3 +1,5 @@
+import secrets
+
 from pydantic_settings import BaseSettings
 from pydantic import Field
 from functools import lru_cache
@@ -16,7 +18,7 @@ class Settings(BaseSettings):
     # API
     api_host: str = "0.0.0.0"
     api_port: int = 8000
-    api_secret_key: str = "your-secret-key-here"
+    api_secret_key: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
     api_debug: bool = True
 
     # Alerting
