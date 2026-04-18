@@ -28,3 +28,16 @@ class VolumeAnomalyResponse(BaseModel):
     deviation_pct: float
     threshold_pct: float
     reason: Optional[str] = None
+
+
+class ValueAnomalyRequest(BaseModel):
+    column_name: str
+    current_stats: dict
+    historical_stats: dict
+    threshold: float = 3.0
+
+
+class ValueAnomalyResponse(BaseModel):
+    column: str
+    has_anomalies: bool
+    anomalies: list[dict]

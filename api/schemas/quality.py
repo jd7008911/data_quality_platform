@@ -81,3 +81,30 @@ class QuarantineResponse(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class RuleTemplateResponse(BaseModel):
+    name: str
+    description: str
+    rule_type: str
+    severity: str
+    expression: str
+    parameters: Optional[dict] = None
+    threshold: float
+    requires_column: bool
+
+
+class QualityReportResponse(BaseModel):
+    rule_id: uuid.UUID
+    rule_name: str
+    rule_type: str
+    table_name: str
+    severity: str
+    total_evaluations: int
+    passed_count: int
+    failed_count: int
+    pass_rate_pct: Optional[float] = None
+    avg_failure_rate_pct: Optional[float] = None
+    worst_failed_records: Optional[int] = None
+    last_evaluated: Optional[datetime] = None
+    failure_rank: int

@@ -38,6 +38,7 @@
             <td><span class="badge" :class="c.status === 'active' ? 'green' : 'muted'">{{ c.status }}</span></td>
             <td class="actions">
               <button class="btn-sm" @click="edit(c)">Edit</button>
+              <button class="btn-sm blue" @click="validate(c.id)">Validate</button>
               <button class="btn-sm danger" @click="remove(c.id)">Del</button>
             </td>
           </tr>
@@ -45,18 +46,35 @@
       </table>
       <p class="empty" v-else>No contracts found</p>
     </div>
+
+    <div class="card" v-if="validationResult">
+      <h3 class="card-title">Validation Result</h3>
+      <div class="result-box" :class="validationResult.passed ? 'ok' : 'warn'">
+        <div class="result-header">
+          <span>{{ validationResult.passed ? '✅' : '⚠️' }}</span>
+          <strong>{{ validationResult.passed ? 'Contract Passed' : 'Contract Violated' }}</strong>
+        </div>
+        <div class="result-details">
+          <span class="badge" :class="validationResult.schema_valid ? 'green' : 'red'">Schema: {{ validationResult.schema_valid ? 'Valid' : 'Invalid' }}</span>
+          <span class="badge" :class="validationResult.volume_valid ? 'green' : 'red'">Volume: {{ validationResult.volume_valid ? 'Valid' : 'Invalid' }}</span>
+          <span class="badge" :class="validationResult.freshness_valid ? 'green' : 'red'">Freshness: {{ validationResult.freshness_valid ? 'Valid' : 'Invalid' }}</span>
+        </div>
+        <pre v-if="validationResult.violations" class="violations">{{ JSON.stringify(validationResult.violations, null, 2) }}</pre>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import api from '../api/contracts'
-import type { DataContract, DataContractCreate, DataContractUpdate } from '../types'
+import type { DataContract, DataContractCreate, DataContractUpdate, ContractValidation } from '../types'
 
 const items = ref<DataContract[]>([])
 const showForm = ref<boolean>(false)
 const editing = ref<string | null>(null)
 const schemaJson = ref<string>('{}')
+const validationResult = ref<ContractValidation | null>(null)
 const form = ref<Omit<DataContractCreate, 'schema_definition'> & DataContractUpdate>(defaults())
 
 function defaults(): Omit<DataContractCreate, 'schema_definition'> & DataContractUpdate {
@@ -91,6 +109,14 @@ async function remove(id: string): Promise<void> {
   await load()
 }
 
+async function validate(id: string): Promise<void> {
+  try {
+    const { data } = await api.validate(id)
+    validationResult.value = data
+    await load()
+  } catch { alert('Validation failed') }
+}
+
 onMounted(load)
 </script>
 
@@ -109,6 +135,7 @@ onMounted(load)
 .btn.primary { background: var(--primary); }
 .btn-sm { padding: 4px 10px; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: var(--text); cursor: pointer; font-size: 12px; margin-right: 4px; }
 .btn-sm.danger { border-color: var(--red); color: var(--red); }
+.btn-sm.blue { border-color: var(--blue); color: var(--blue); }
 .table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .table th { text-align: left; color: var(--muted); font-weight: 500; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .table td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -119,4 +146,11 @@ onMounted(load)
 .muted { color: var(--muted); }
 .actions { white-space: nowrap; }
 .empty { color: var(--muted); font-size: 13px; padding: 20px 0; text-align: center; }
+.result-box { padding: 16px; border-radius: 8px; margin-top: 4px; }
+.result-box.warn { background: rgba(234,179,8,.08); border: 1px solid rgba(234,179,8,.3); }
+.result-box.ok { background: rgba(34,197,94,.08); border: 1px solid rgba(34,197,94,.3); }
+.result-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; }
+.result-details { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.badge.red { background: rgba(239,68,68,.15); color: var(--red); }
+.violations { font-size: 12px; background: var(--bg); padding: 12px; border-radius: 6px; overflow-x: auto; color: var(--muted); }
 </style>

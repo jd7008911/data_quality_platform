@@ -68,7 +68,7 @@ Enterprise-grade data quality and ETL governance platform with a Vue.js dashboar
 | Migrations | Alembic |
 | Alerting | Slack webhooks |
 | Data Processing | pandas, NumPy |
-| Testing | pytest + pytest-asyncio (25 tests) |
+| Testing | pytest + pytest-asyncio (34 tests) |
 
 ## Project Structure
 
@@ -93,6 +93,7 @@ data_quality_platform/
 │   ├── services/                    # Business logic layer
 │   │   ├── pipeline_runner.py       # Extract → Transform → Load engine
 │   │   ├── rule_engine.py           # Quality rule evaluation (7 rule types)
+│   │   ├── contract_validator.py    # Schema/volume/freshness contract validation
 │   │   ├── idempotency.py           # Checksum-based duplicate detection
 │   │   └── variance.py              # Schema drift + anomaly detection logic
 │   ├── models/                      # SQLAlchemy ORM models
@@ -105,20 +106,14 @@ data_quality_platform/
 │   │   ├── database.py              # Async engine + session factory
 │   │   ├── logging.py               # Structured logging (structlog)
 │   │   └── alerting.py              # Slack alert integration
-│   ├── tests/                       # Backend tests (25 tests)
+│   ├── tests/                       # Backend tests (34 tests)
 │   │   ├── conftest.py              # Async fixtures (in-memory SQLite)
 │   │   ├── test_pipelines.py        # Pipeline API tests
-│   │   ├── test_quality.py          # Quality rule + quarantine tests
-│   │   ├── test_contracts.py        # Data contract tests
+│   │   ├── test_quality.py          # Quality rule + template + report tests
+│   │   ├── test_contracts.py        # Data contract + validation tests
 │   │   ├── test_lineage.py          # Lineage API tests
-│   │   └── test_variance.py         # Variance detection tests
-│   ├── scripts/                     # CLI scripts
-│   │   ├── init_db.py               # Create database tables
-│   │   └── demo.py                  # Seed sample data via API
-│   ├── migrations/                  # Alembic migrations
-│   │   ├── env.py                   # Alembic async config
-│   │   └── versions/                # Migration versions
-│   ├── data/                        # SQLite database + data files
+│   │   └── test_variance.py         # Schema drift + volume + value anomaly tests
+│   ├── data/                        # SQLite database (app.db)
 │   ├── logs/                        # Application logs
 │   ├── Dockerfile                   # API container image
 │   ├── docker-compose.yml           # Postgres, API, Prometheus, Grafana
@@ -168,20 +163,17 @@ data_quality_platform/
 ### Backend (API)
 
 ```bash
-cd api
-
-# Install dependencies
-make install
-
-# Initialize database (SQLite)
-make db-init
-
-# Seed sample data (starts server, posts data, stops)
-make db-seed
+# Create virtual environment
+python3 -m venv api/venv
+source api/venv/bin/activate
+pip install -r requirements.txt
 
 # Start API server (http://localhost:8000)
-make run
+# Run from project root so `api.*` imports resolve
+uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
 ```
+
+Tables are created automatically on startup — no manual `db-init` needed.
 
 ### Frontend (Web)
 
@@ -200,7 +192,7 @@ The Vite dev server proxies `/api/*`, `/health`, and `/metrics` to `http://local
 ### One-liner
 
 ```bash
-cd api && make install && make db-init && make run &
+source api/venv/bin/activate && uvicorn api.main:app --port 8000 --reload &
 cd web && npm install && npm run dev
 ```
 
@@ -223,10 +215,10 @@ The Vue 3 frontend (`web/`) provides a dark-themed dashboard with full CRUD for 
 |------|-------|----------|
 | Dashboard | `/` | Pipeline/rule/contract/lineage counts, recent pipelines, severity breakdown |
 | Pipelines | `/pipelines` | CRUD table with inline create/edit form, status badges |
-| Quality Rules | `/quality` | 7 rule types, severity badges, create/edit/delete |
-| Data Contracts | `/contracts` | JSON schema editor, volume/freshness SLA config |
+| Quality Rules | `/quality` | 7 rule types, severity badges, create/edit/delete, 10 rule templates with one-click apply |
+| Data Contracts | `/contracts` | JSON schema editor, volume/freshness SLA config, validate button with live results |
 | Data Lineage | `/lineage` | Create entries, upstream/downstream table lookup |
-| Variance | `/variance` | Interactive schema drift + volume anomaly detection |
+| Variance | `/variance` | Interactive schema drift + volume anomaly + Z-score value anomaly detection |
 
 **Tech**: Vue 3.5 + Vite 8 + TypeScript (strict) + Vue Router 4 + Axios. All components use `<script setup lang="ts">` with typed refs and API responses.
 
@@ -272,6 +264,9 @@ All endpoints are prefixed with `/api/v1`. Full interactive documentation is at 
 | `GET` | `/quality/results` | List evaluation results |
 | `GET` | `/quality/quarantine` | List quarantined records |
 | `PATCH` | `/quality/quarantine/{id}/resolve` | Resolve quarantine record |
+| `GET` | `/quality/templates` | List 10 built-in rule templates |
+| `POST` | `/quality/templates/{name}/apply` | Apply a template to create a rule |
+| `GET` | `/quality/reports/summary` | Quality report with window-function rankings |
 
 ### Data Contracts `/api/v1/contracts`
 
@@ -283,6 +278,7 @@ All endpoints are prefixed with `/api/v1`. Full interactive documentation is at 
 | `PATCH` | `/contracts/{id}` | Update contract |
 | `DELETE` | `/contracts/{id}` | Delete contract |
 | `GET` | `/contracts/{id}/validations` | List contract validations |
+| `POST` | `/contracts/{id}/validate` | Run live schema/volume/freshness validation |
 
 ### Data Lineage `/api/v1/lineage`
 
@@ -299,6 +295,7 @@ All endpoints are prefixed with `/api/v1`. Full interactive documentation is at 
 |--------|----------|-------------|
 | `POST` | `/variance/schema-drift` | Detect schema changes between two schemas |
 | `POST` | `/variance/volume-anomaly` | Detect row count anomalies vs. history |
+| `POST` | `/variance/value-anomaly` | Z-score based value anomaly detection |
 
 ### System
 
@@ -383,24 +380,23 @@ For local development, `api/.env` uses SQLite (`sqlite+aiosqlite:///./api/data/a
 ## Testing
 
 ```bash
-cd api
-
-# Run all tests
-make test
+# Run all tests (from project root)
+source api/venv/bin/activate
+python -m pytest api/tests/ -v
 
 # Run with coverage
-make test-cov
+python -m pytest api/tests/ --cov=api --cov-report=term-missing
 ```
 
-25 tests across 5 modules, using an in-memory SQLite backend:
+34 tests across 5 modules, using an in-memory SQLite backend:
 
 | Module | Tests | Coverage |
 |--------|-------|----------|
 | `test_pipelines.py` | 7 | CRUD + health check + not-found |
-| `test_quality.py` | 6 | Rules CRUD + quarantine listing |
-| `test_contracts.py` | 5 | Contracts CRUD |
+| `test_quality.py` | 12 | Rules CRUD + quarantine + templates + apply + report |
+| `test_contracts.py` | 7 | Contracts CRUD + validate + not-found |
 | `test_lineage.py` | 3 | Lineage CRUD + upstream/downstream |
-| `test_variance.py` | 4 | Schema drift + volume anomaly |
+| `test_variance.py` | 6 | Schema drift + volume anomaly + value anomaly (Z-score) |
 
 ---
 

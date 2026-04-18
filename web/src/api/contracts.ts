@@ -1,5 +1,5 @@
 import client from './client'
-import type { DataContract, DataContractCreate, DataContractUpdate } from '../types'
+import type { DataContract, DataContractCreate, DataContractUpdate, ContractValidation } from '../types'
 
 const BASE = '/api/v1/contracts'
 
@@ -20,6 +20,9 @@ export default {
     return client.delete(`${BASE}/${id}`)
   },
   validations(id: string, params: Record<string, unknown> = {}) {
-    return client.get(`${BASE}/${id}/validations`, { params })
+    return client.get<ContractValidation[]>(`${BASE}/${id}/validations`, { params })
+  },
+  validate(id: string) {
+    return client.post<ContractValidation>(`${BASE}/${id}/validate`)
   },
 }

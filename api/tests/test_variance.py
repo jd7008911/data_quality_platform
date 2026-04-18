@@ -50,3 +50,34 @@ async def test_volume_normal(client: AsyncClient):
     resp = await client.post("/api/v1/variance/volume-anomaly", json=payload)
     assert resp.status_code == 200
     assert resp.json()["is_anomaly"] is False
+
+
+@pytest.mark.asyncio
+async def test_value_anomaly_detected(client: AsyncClient):
+    payload = {
+        "column_name": "amount",
+        "current_stats": {"mean": 500, "min": 0, "max": 10000, "null_pct": 0.01},
+        "historical_stats": {"mean": 100, "min": 0, "max": 200, "null_pct": 0.02,
+                             "mean_std": 10, "min_std": 5, "max_std": 20, "null_pct_std": 0.005},
+        "threshold": 3.0,
+    }
+    resp = await client.post("/api/v1/variance/value-anomaly", json=payload)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["column"] == "amount"
+    assert data["has_anomalies"] is True
+    assert len(data["anomalies"]) > 0
+
+
+@pytest.mark.asyncio
+async def test_value_anomaly_normal(client: AsyncClient):
+    payload = {
+        "column_name": "price",
+        "current_stats": {"mean": 101, "min": 5, "max": 205},
+        "historical_stats": {"mean": 100, "min": 5, "max": 200,
+                             "mean_std": 10, "min_std": 5, "max_std": 20},
+        "threshold": 3.0,
+    }
+    resp = await client.post("/api/v1/variance/value-anomaly", json=payload)
+    assert resp.status_code == 200
+    assert resp.json()["has_anomalies"] is False

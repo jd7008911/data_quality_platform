@@ -6,6 +6,14 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from api.config import get_settings
 from api.utils.logging import setup_logging
+from api.utils.database import get_engine
+from api.models.base import Base
+from api.models import (  # noqa: F401 — ensure all models are registered
+    Pipeline, PipelineRun, IdempotencyLog,
+    QualityRule, QualityResult, QuarantineRecord,
+    DataContract, ContractValidation,
+    DataLineage,
+)
 from api.routers.pipelines import router as pipelines_router
 from api.routers.quality import router as quality_router
 from api.routers.contracts import router as contracts_router
@@ -18,6 +26,10 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     setup_logging()
+    # Create all tables on startup
+    engine = get_engine()
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
     yield
 
 

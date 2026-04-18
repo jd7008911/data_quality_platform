@@ -12,7 +12,9 @@ from sqlalchemy.ext.asyncio import (
 
 # Override DATABASE_URL before any api imports so the lazy engine
 # never tries to connect to PostgreSQL during tests.
-os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///./test.db"
+_TEST_DIR = os.path.dirname(os.path.abspath(__file__))
+_TEST_DB_PATH = os.path.join(_TEST_DIR, "test.db")
+os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_TEST_DB_PATH}"
 
 from api.config import get_settings  # noqa: E402
 from api.models.base import Base  # noqa: E402
@@ -28,7 +30,7 @@ from api.utils.database import get_db  # noqa: E402
 # Clear cached settings so the env override takes effect
 get_settings.cache_clear()
 
-TEST_DATABASE_URL = "sqlite+aiosqlite:///./test.db"
+TEST_DATABASE_URL = f"sqlite+aiosqlite:///{_TEST_DB_PATH}"
 
 test_engine = create_async_engine(TEST_DATABASE_URL, echo=False)
 test_session_factory = async_sessionmaker(test_engine, expire_on_commit=False)

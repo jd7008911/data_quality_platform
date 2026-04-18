@@ -2,7 +2,29 @@
   <div>
     <div class="page-header">
       <h1 class="page-title">Quality Rules</h1>
-      <button class="btn primary" @click="showForm = !showForm">{{ showForm ? 'Cancel' : '+ New Rule' }}</button>
+      <div class="header-actions">
+        <button class="btn secondary" @click="showTemplates = !showTemplates">{{ showTemplates ? 'Hide Templates' : 'Templates' }}</button>
+        <button class="btn primary" @click="showForm = !showForm">{{ showForm ? 'Cancel' : '+ New Rule' }}</button>
+      </div>
+    </div>
+
+    <div class="card" v-if="showTemplates">
+      <h3 class="card-title">Rule Templates — Quick Create</h3>
+      <div class="templates-grid">
+        <div class="template-card" v-for="t in templates" :key="t.name">
+          <div class="template-name">{{ t.name }}</div>
+          <div class="template-desc">{{ t.description }}</div>
+          <div class="template-meta">
+            <span class="badge blue">{{ t.rule_type }}</span>
+            <span class="badge" :class="sevClass(t.severity)">{{ t.severity }}</span>
+          </div>
+          <form @submit.prevent="applyTemplate(t)" class="template-form">
+            <input v-model="templateInputs[t.name].table_name" placeholder="table_name" required />
+            <input v-if="t.requires_column" v-model="templateInputs[t.name].column_name" placeholder="column_name" required />
+            <button type="submit" class="btn-sm blue">Apply</button>
+          </form>
+        </div>
+      </div>
     </div>
 
     <div class="card form-card" v-if="showForm">
@@ -64,13 +86,22 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import api from '../api/quality'
-import type { QualityRule, QualityRuleCreate, QualityRuleUpdate } from '../types'
+import type { QualityRule, QualityRuleCreate, QualityRuleUpdate, RuleTemplate } from '../types'
 
 const ruleTypes: string[] = ['completeness', 'uniqueness', 'validity', 'consistency', 'timeliness', 'accuracy', 'custom']
 const items = ref<QualityRule[]>([])
 const showForm = ref<boolean>(false)
+const showTemplates = ref<boolean>(false)
 const editing = ref<string | null>(null)
 const form = ref<QualityRuleCreate & QualityRuleUpdate>(defaults())
+const templates = ref<RuleTemplate[]>([])
+const templateInputs = ref<Record<string, { table_name: string; column_name: string }>>({})
+
+function initTemplateInputs(tmpls: RuleTemplate[]): void {
+  const inputs: Record<string, { table_name: string; column_name: string }> = {}
+  tmpls.forEach(t => { inputs[t.name] = { table_name: '', column_name: '' } })
+  templateInputs.value = inputs
+}
 
 function defaults(): QualityRuleCreate & QualityRuleUpdate {
   return { name: '', table_name: '', rule_type: 'completeness', severity: 'medium', column_name: '', expression: '', threshold: 0, alert_on_failure: true, quarantine_on_failure: false }
@@ -81,7 +112,13 @@ function sevClass(s: string): string {
   return map[s] || 'muted'
 }
 
-async function load(): Promise<void> { items.value = (await api.listRules()).data }
+async function load(): Promise<void> {
+  items.value = (await api.listRules()).data
+  if (!templates.value.length) {
+    templates.value = (await api.listTemplates()).data
+    initTemplateInputs(templates.value)
+  }
+}
 
 function edit(r: QualityRule): void {
   editing.value = r.id
@@ -105,12 +142,25 @@ async function remove(id: string): Promise<void> {
   await load()
 }
 
+async function applyTemplate(t: RuleTemplate): Promise<void> {
+  const input = templateInputs.value[t.name]
+  if (!input.table_name) { alert('Table name is required'); return }
+  const params: Record<string, unknown> = { table_name: input.table_name }
+  if (t.requires_column) params.column_name = input.column_name
+  try {
+    await api.applyTemplate(t.name, params)
+    input.table_name = ''; input.column_name = ''
+    await load()
+  } catch { alert('Failed to apply template') }
+}
+
 onMounted(load)
 </script>
 
 <style scoped>
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
 .page-title { font-size: 24px; font-weight: 700; }
+.header-actions { display: flex; gap: 8px; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
 .card-title { font-size: 15px; font-weight: 600; margin-bottom: 16px; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -123,8 +173,17 @@ onMounted(load)
 .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; color: #fff; }
 .btn.primary { background: var(--primary); }
 .btn.primary:hover { background: var(--primary-hover); }
+.btn.secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
 .btn-sm { padding: 4px 10px; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: var(--text); cursor: pointer; font-size: 12px; margin-right: 4px; }
 .btn-sm.danger { border-color: var(--red); color: var(--red); }
+.btn-sm.blue { border-color: var(--blue); color: var(--blue); }
+.templates-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.template-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+.template-name { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+.template-desc { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.template-meta { display: flex; gap: 6px; margin-bottom: 10px; }
+.template-form { display: flex; gap: 6px; flex-wrap: wrap; }
+.template-form input { flex: 1; min-width: 80px; background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; color: var(--text); font-size: 12px; }
 .table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .table th { text-align: left; color: var(--muted); font-weight: 500; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .table td { padding: 10px 12px; border-bottom: 1px solid var(--border); }

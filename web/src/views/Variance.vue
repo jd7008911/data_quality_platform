@@ -61,13 +61,48 @@
         </div>
       </div>
     </div>
+
+    <div class="card" style="margin-top: 16px;">
+      <h3 class="card-title">Value Anomaly Detection (Z-Score)</h3>
+      <form @submit.prevent="checkValues" class="val-form">
+        <div class="field">
+          <label>Column Name</label>
+          <input v-model="valForm.column_name" required />
+        </div>
+        <div class="field">
+          <label>Current Stats (JSON: mean, min, max, null_pct)</label>
+          <textarea v-model="valForm.currentStr" rows="2" placeholder='{"mean": 100, "min": 0, "max": 500}'></textarea>
+        </div>
+        <div class="field">
+          <label>Historical Stats (JSON: mean, min, max, null_pct + _std variants)</label>
+          <textarea v-model="valForm.historicalStr" rows="2" placeholder='{"mean": 100, "mean_std": 10, "max": 200, "max_std": 20}'></textarea>
+        </div>
+        <div class="field">
+          <label>Z-Score Threshold</label>
+          <input type="number" step="0.1" v-model.number="valForm.threshold" />
+        </div>
+        <button type="submit" class="btn primary" :disabled="valLoading">{{ valLoading ? 'Checking…' : 'Detect Anomalies' }}</button>
+      </form>
+      <div v-if="valResult" class="result-box" :class="valResult.has_anomalies ? 'warn' : 'ok'">
+        <div class="result-header">
+          <span class="result-icon">{{ valResult.has_anomalies ? '🚨' : '✅' }}</span>
+          <strong>{{ valResult.has_anomalies ? `Anomalies in "${valResult.column}"` : `"${valResult.column}" looks normal` }}</strong>
+        </div>
+        <div v-if="valResult.anomalies.length" class="result-details">
+          <div v-for="(a, i) in valResult.anomalies" :key="i">
+            <strong>{{ a.metric }}:</strong> current={{ a.current }}, historical={{ a.historical }},
+            <span class="red-text">z={{ a.z_score }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
 import api from '../api/variance'
-import type { SchemaDriftResult, VolumeAnomalyResult } from '../types'
+import type { SchemaDriftResult, VolumeAnomalyResult, ValueAnomalyResult } from '../types'
 
 interface DriftForm {
   previous: string
@@ -80,6 +115,13 @@ interface VolForm {
   threshold: number
 }
 
+interface ValForm {
+  column_name: string
+  currentStr: string
+  historicalStr: string
+  threshold: number
+}
+
 const driftForm = ref<DriftForm>({ previous: '', current: '' })
 const driftResult = ref<SchemaDriftResult | null>(null)
 const driftLoading = ref<boolean>(false)
@@ -87,6 +129,10 @@ const driftLoading = ref<boolean>(false)
 const volForm = ref<VolForm>({ current_count: 0, historicalStr: '', threshold: 0.5 })
 const volResult = ref<VolumeAnomalyResult | null>(null)
 const volLoading = ref<boolean>(false)
+
+const valForm = ref<ValForm>({ column_name: '', currentStr: '', historicalStr: '', threshold: 3.0 })
+const valResult = ref<ValueAnomalyResult | null>(null)
+const valLoading = ref<boolean>(false)
 
 async function checkDrift(): Promise<void> {
   let prev: Record<string, string>, cur: Record<string, string>
@@ -107,6 +153,22 @@ async function checkVolume(): Promise<void> {
     const { data } = await api.volumeAnomaly({ current_count: volForm.value.current_count, historical_counts: counts, threshold: volForm.value.threshold })
     volResult.value = data
   } finally { volLoading.value = false }
+}
+
+async function checkValues(): Promise<void> {
+  let curStats: Record<string, number>, histStats: Record<string, number>
+  try { curStats = JSON.parse(valForm.value.currentStr); histStats = JSON.parse(valForm.value.historicalStr) }
+  catch { alert('Invalid JSON'); return }
+  valLoading.value = true
+  try {
+    const { data } = await api.valueAnomaly({
+      column_name: valForm.value.column_name,
+      current_stats: curStats,
+      historical_stats: histStats,
+      threshold: valForm.value.threshold,
+    })
+    valResult.value = data
+  } finally { valLoading.value = false }
 }
 </script>
 
@@ -134,4 +196,7 @@ async function checkVolume(): Promise<void> {
 .label.yellow { color: var(--yellow); }
 .mono { font-family: monospace; font-size: 12px; }
 .red-text { color: var(--red); }
+.val-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.val-form .field:nth-child(n+2) { grid-column: 1 / -1; }
+.val-form button { grid-column: 1 / -1; width: fit-content; }
 </style>

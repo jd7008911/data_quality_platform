@@ -11,6 +11,7 @@ from api.schemas.contracts import (
     ContractValidationResponse,
 )
 from api.models.contract import DataContract, ContractValidation
+from api.services.contract_validator import ContractValidator
 from api.utils.database import get_db
 
 router = APIRouter(prefix="/contracts", tags=["contracts"])
@@ -75,6 +76,25 @@ async def delete_contract(contract_id: UUID, db: AsyncSession = Depends(get_db))
     if not contract:
         raise HTTPException(404, "Contract not found")
     await db.delete(contract)
+
+
+@router.post(
+    "/{contract_id}/validate",
+    response_model=ContractValidationResponse,
+)
+async def validate_contract(
+    contract_id: UUID,
+    run_id: UUID | None = None,
+    db: AsyncSession = Depends(get_db),
+):
+    contract = await db.get(DataContract, contract_id)
+    if not contract:
+        raise HTTPException(404, "Contract not found")
+    validator = ContractValidator(db)
+    result = await validator.validate(contract, run_id)
+    await db.flush()
+    await db.refresh(result)
+    return result
 
 
 @router.get(

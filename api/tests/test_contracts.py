@@ -83,3 +83,34 @@ async def test_delete_contract(client: AsyncClient):
 
     resp = await client.delete(f"/api/v1/contracts/{contract_id}")
     assert resp.status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_validate_contract(client: AsyncClient):
+    """Test contract validation endpoint (schema/volume/freshness)."""
+    payload = {
+        "name": "validate_contract",
+        "table_name": "quality_rules",
+        "schema_definition": {
+            "columns": {"name": "varchar"},
+            "required": ["name"],
+        },
+        "volume_min": 0,
+        "volume_max": 1000000,
+    }
+    create_resp = await client.post("/api/v1/contracts", json=payload)
+    contract_id = create_resp.json()["id"]
+
+    resp = await client.post(f"/api/v1/contracts/{contract_id}/validate")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "passed" in data
+    assert "schema_valid" in data
+    assert "volume_valid" in data
+    assert "freshness_valid" in data
+
+
+@pytest.mark.asyncio
+async def test_validate_contract_not_found(client: AsyncClient):
+    resp = await client.post("/api/v1/contracts/00000000-0000-0000-0000-000000000000/validate")
+    assert resp.status_code == 404

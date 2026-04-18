@@ -216,3 +216,60 @@ export interface HealthResponse {
   status: string
   version: string
 }
+
+export interface RuleTemplate {
+  name: string
+  description: string
+  rule_type: string
+  severity: string
+  expression: string
+  parameters: Record<string, unknown> | null
+  threshold: number
+  requires_column: boolean
+}
+
+export interface QualityReport {
+  rule_id: string
+  rule_name: string
+  rule_type: string
+  table_name: string
+  severity: string
+  total_evaluations: number
+  passed_count: number
+  failed_count: number
+  pass_rate_pct: number | null
+  avg_failure_rate_pct: number | null
+  worst_failed_records: number | null
+  last_evaluated: string | null
+  failure_rank: number
+}
+
+export interface ContractValidation {
+  id: string
+  contract_id: string
+  run_id: string | null
+  passed: boolean
+  schema_valid: boolean
+  volume_valid: boolean
+  freshness_valid: boolean
+  violations: Record<string, unknown> | null
+  created_at: string
+}
+
+export interface ValueAnomalyRequest {
+  column_name: string
+  current_stats: Record<string, number>
+  historical_stats: Record<string, number>
+  threshold?: number
+}
+
+export interface ValueAnomalyResult {
+  column: string
+  has_anomalies: boolean
+  anomalies: Array<{
+    metric: string
+    current: number
+    historical: number
+    z_score: number
+  }>
+}

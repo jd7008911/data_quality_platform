@@ -1,5 +1,5 @@
 import client from './client'
-import type { QualityRule, QualityRuleCreate, QualityRuleUpdate, QualityResult, QuarantineRecord } from '../types'
+import type { QualityRule, QualityRuleCreate, QualityRuleUpdate, QualityResult, QuarantineRecord, RuleTemplate, QualityReport } from '../types'
 
 const BASE = '/api/v1/quality'
 
@@ -23,7 +23,7 @@ export default {
     return client.post<QualityResult>(`${BASE}/rules/${id}/evaluate`)
   },
   evaluateAll(params: Record<string, unknown> = {}) {
-    return client.post<QualityResult[]>(`${BASE}/evaluate`, null, { params })
+    return client.post<QualityResult[]>(`${BASE}/evaluate`, {}, { params })
   },
   listResults(params: Record<string, unknown> = {}) {
     return client.get<QualityResult[]>(`${BASE}/results`, { params })
@@ -33,5 +33,14 @@ export default {
   },
   resolveQuarantine(id: string) {
     return client.patch<QuarantineRecord>(`${BASE}/quarantine/${id}/resolve`)
+  },
+  listTemplates() {
+    return client.get<RuleTemplate[]>(`${BASE}/templates`)
+  },
+  applyTemplate(templateName: string, params: Record<string, unknown>) {
+    return client.post<QualityRule>(`${BASE}/templates/${templateName}/apply`, null, { params })
+  },
+  reportSummary(params: Record<string, unknown> = {}) {
+    return client.get<QualityReport[]>(`${BASE}/reports/summary`, { params })
   },
 }
