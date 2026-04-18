@@ -1,6 +1,6 @@
 # Data Quality Platform
 
-Enterprise-grade data quality and ETL governance platform built with FastAPI, SQLAlchemy (async), and Pydantic v2. Provides idempotent pipeline execution, configurable quality rules with quarantine, schema drift detection, data contracts with SLA enforcement, and column-level lineage tracking — all exposed through a RESTful API.
+Enterprise-grade data quality and ETL governance platform with a Vue.js dashboard. Backend built with FastAPI, SQLAlchemy (async), and Pydantic v2. Frontend built with Vue 3, Vite, and TypeScript. Provides idempotent pipeline execution, configurable quality rules with quarantine, schema drift detection, data contracts with SLA enforcement, and column-level lineage tracking.
 
 ---
 
@@ -10,6 +10,7 @@ Enterprise-grade data quality and ETL governance platform built with FastAPI, SQ
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Quick Start](#quick-start)
+- [Web UI](#web-ui)
 - [API Reference](#api-reference)
 - [Core Modules](#core-modules)
 - [Configuration](#configuration)
@@ -23,7 +24,12 @@ Enterprise-grade data quality and ETL governance platform built with FastAPI, SQ
 
 ```
 ┌─────────────┐     ┌──────────────────────────────────────────┐
-│   Client     │────▶│  FastAPI  (src/main.py)                  │
+│  Vue 3 SPA  │────▶│  Vite Dev Server (:5173)                 │
+│  (web/)     │     │  Proxy /api/* ──▶ localhost:8000          │
+└─────────────┘     └──────────────────────────────────────────┘
+                                       │
+┌─────────────┐     ┌──────────────────▼───────────────────────┐
+│   Client     │────▶│  FastAPI  (api/main.py)                  │
 └─────────────┘     │  ├── /api/v1/pipelines                   │
                     │  ├── /api/v1/quality                     │
                     │  ├── /api/v1/contracts                   │
@@ -36,10 +42,10 @@ Enterprise-grade data quality and ETL governance platform built with FastAPI, SQ
               ┌────────────────┼────────────────┐
               ▼                ▼                ▼
      ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
-     │  ETL Engine   │ │ Quality      │ │ Variance     │
-     │  runner.py    │ │ engine.py    │ │ detector     │
-     │  idempotency  │ │ contracts.py │ │ schema drift │
-     └──────┬───────┘ └──────┬───────┘ │ vol anomaly  │
+     │  Pipeline     │ │ Rule         │ │ Variance     │
+     │  Runner       │ │ Engine       │ │ Detector     │
+     │  Idempotency  │ │              │ │ Schema Drift │
+     └──────┬───────┘ └──────┬───────┘ │ Vol Anomaly  │
             │                │         └──────────────┘
             ▼                ▼
      ┌─────────────────────────────┐
@@ -52,10 +58,12 @@ Enterprise-grade data quality and ETL governance platform built with FastAPI, SQ
 
 | Layer | Technology |
 |-------|------------|
+| Frontend | Vue 3.5 + Vite 8 + TypeScript + Vue Router |
 | API Framework | FastAPI 0.115+ with Pydantic v2 |
 | ORM | SQLAlchemy 2.0 (async) |
 | Local Database | SQLite via `aiosqlite` |
 | Production Database | PostgreSQL 15 via `asyncpg` |
+| HTTP Client | Axios |
 | Monitoring | Prometheus + Grafana |
 | Migrations | Alembic |
 | Alerting | Slack webhooks |
@@ -66,52 +74,87 @@ Enterprise-grade data quality and ETL governance platform built with FastAPI, SQ
 
 ```
 data_quality_platform/
-├── src/
-│   ├── main.py                  # FastAPI application entry point
-│   ├── config.py                # Pydantic settings (env-based)
-│   ├── api/
-│   │   ├── schemas.py           # Pydantic request/response models
-│   │   ├── pipelines.py         # Pipeline CRUD + execution endpoints
-│   │   ├── quality.py           # Quality rule management + evaluation
-│   │   ├── contracts.py         # Data contract CRUD + validations
-│   │   ├── lineage.py           # Lineage tracking + upstream/downstream
-│   │   └── variance.py          # Schema drift + volume anomaly detection
-│   ├── models/
-│   │   ├── base.py              # SQLAlchemy declarative base + mixins
-│   │   ├── pipeline.py          # Pipeline, PipelineRun, IdempotencyLog
-│   │   ├── quality.py           # QualityRule, QualityResult, Quarantine
-│   │   ├── contract.py          # DataContract, ContractValidation
-│   │   └── lineage.py           # DataLineage
-│   ├── etl/
-│   │   ├── runner.py            # Extract → Transform → Load engine
-│   │   ├── idempotency.py       # Checksum-based duplicate detection
-│   │   └── variance.py          # Schema drift + anomaly detection logic
-│   ├── quality/
-│   │   ├── engine.py            # Rule evaluation engine (7 rule types)
-│   │   └── contracts.py         # Contract validation engine
-│   └── utils/
-│       ├── database.py          # Async engine + session factory
-│       ├── logging.py           # Structured logging (structlog)
-│       └── alerting.py          # Slack alert integration
-├── tests/
-│   ├── conftest.py              # Async fixtures (in-memory SQLite)
-│   ├── test_pipelines.py        # Pipeline API tests
-│   ├── test_quality.py          # Quality rule + quarantine tests
-│   ├── test_contracts.py        # Data contract tests
-│   ├── test_lineage.py          # Lineage API tests
-│   └── test_variance.py         # Variance detection tests
-├── scripts/
-│   ├── init_db.py               # Create database tables
-│   └── demo.py                  # Seed sample data + display via API
-├── migrations/
-│   ├── env.py                   # Alembic async migration config
-│   └── versions/                # Migration versions
-├── docker-compose.yml           # Postgres, API, Prometheus, Grafana
-├── Dockerfile                   # Multi-stage build (python:3.11-slim)
-├── prometheus.yml               # Prometheus scrape config
-├── Makefile                     # Dev workflow automation
-├── requirements.txt             # Python dependencies
-└── pytest.ini                   # Test configuration
+├── api/                             # Backend (FastAPI)
+│   ├── main.py                      # FastAPI application entry point
+│   ├── config.py                    # Pydantic settings (env-based)
+│   ├── .env                         # Environment variables
+│   ├── routers/                     # HTTP route handlers
+│   │   ├── pipelines.py             # Pipeline CRUD + execution endpoints
+│   │   ├── quality.py               # Quality rule management + evaluation
+│   │   ├── contracts.py             # Data contract CRUD + validations
+│   │   ├── lineage.py               # Lineage tracking + upstream/downstream
+│   │   └── variance.py              # Schema drift + volume anomaly endpoints
+│   ├── schemas/                     # Pydantic request/response models
+│   │   ├── pipelines.py             # Pipeline schemas
+│   │   ├── quality.py               # Quality rule + result schemas
+│   │   ├── contracts.py             # Data contract schemas
+│   │   ├── lineage.py               # Lineage schemas
+│   │   └── variance.py              # Variance request schemas
+│   ├── services/                    # Business logic layer
+│   │   ├── pipeline_runner.py       # Extract → Transform → Load engine
+│   │   ├── rule_engine.py           # Quality rule evaluation (7 rule types)
+│   │   ├── idempotency.py           # Checksum-based duplicate detection
+│   │   └── variance.py              # Schema drift + anomaly detection logic
+│   ├── models/                      # SQLAlchemy ORM models
+│   │   ├── base.py                  # Declarative base + mixins
+│   │   ├── pipeline.py              # Pipeline, PipelineRun, IdempotencyLog
+│   │   ├── quality.py               # QualityRule, QualityResult, Quarantine
+│   │   ├── contract.py              # DataContract, ContractValidation
+│   │   └── lineage.py               # DataLineage
+│   ├── utils/                       # Shared utilities
+│   │   ├── database.py              # Async engine + session factory
+│   │   ├── logging.py               # Structured logging (structlog)
+│   │   └── alerting.py              # Slack alert integration
+│   ├── tests/                       # Backend tests (25 tests)
+│   │   ├── conftest.py              # Async fixtures (in-memory SQLite)
+│   │   ├── test_pipelines.py        # Pipeline API tests
+│   │   ├── test_quality.py          # Quality rule + quarantine tests
+│   │   ├── test_contracts.py        # Data contract tests
+│   │   ├── test_lineage.py          # Lineage API tests
+│   │   └── test_variance.py         # Variance detection tests
+│   ├── scripts/                     # CLI scripts
+│   │   ├── init_db.py               # Create database tables
+│   │   └── demo.py                  # Seed sample data via API
+│   ├── migrations/                  # Alembic migrations
+│   │   ├── env.py                   # Alembic async config
+│   │   └── versions/                # Migration versions
+│   ├── data/                        # SQLite database + data files
+│   ├── logs/                        # Application logs
+│   ├── Dockerfile                   # API container image
+│   ├── docker-compose.yml           # Postgres, API, Prometheus, Grafana
+│   ├── Makefile                     # Dev workflow automation
+│   ├── prometheus.yml               # Prometheus scrape config
+│   └── pytest.ini                   # Test configuration
+├── web/                             # Frontend (Vue 3 + TypeScript)
+│   ├── index.html                   # HTML entry point
+│   ├── vite.config.ts               # Vite config with API proxy
+│   ├── tsconfig.json                # TypeScript configuration
+│   ├── package.json                 # Node dependencies
+│   ├── src/
+│   │   ├── main.ts                  # Vue app bootstrap
+│   │   ├── App.vue                  # Root layout with sidebar nav
+│   │   ├── types.ts                 # TypeScript interfaces for API models
+│   │   ├── style.css                # Global dark theme styles
+│   │   ├── router/
+│   │   │   └── index.ts             # Vue Router (6 routes)
+│   │   ├── api/                     # Typed Axios API service layer
+│   │   │   ├── client.ts            # Axios instance
+│   │   │   ├── pipelines.ts         # Pipeline CRUD + execute + runs
+│   │   │   ├── quality.ts           # Rules CRUD + evaluate + quarantine
+│   │   │   ├── contracts.ts         # Contract CRUD + validations
+│   │   │   ├── lineage.ts           # Lineage list + upstream/downstream
+│   │   │   ├── variance.ts          # Schema drift + volume anomaly
+│   │   │   └── health.ts            # Health check
+│   │   └── views/                   # Page components
+│   │       ├── Dashboard.vue        # Stats overview + recent pipelines
+│   │       ├── Pipelines.vue        # Pipeline CRUD table + form
+│   │       ├── QualityRules.vue     # Quality rules management
+│   │       ├── Contracts.vue        # Data contract management
+│   │       ├── Lineage.vue          # Lineage graph + lookup
+│   │       └── Variance.vue         # Drift + anomaly detection
+│   └── public/                      # Static assets
+├── requirements.txt                 # Python dependencies
+└── README.md
 ```
 
 ## Quick Start
@@ -119,28 +162,46 @@ data_quality_platform/
 ### Prerequisites
 
 - Python 3.10+
+- Node.js 18+
 - (Optional) Docker & Docker Compose for production-like deployment
 
-### Local Development
+### Backend (API)
 
 ```bash
+cd api
+
 # Install dependencies
 make install
 
 # Initialize database (SQLite)
 make db-init
 
+# Seed sample data (starts server, posts data, stops)
+make db-seed
+
 # Start API server (http://localhost:8000)
 make run
-
-# In another terminal — seed sample data and view
-make db-seed
 ```
+
+### Frontend (Web)
+
+```bash
+cd web
+
+# Install dependencies
+npm install
+
+# Start dev server (http://localhost:5173)
+npm run dev
+```
+
+The Vite dev server proxies `/api/*`, `/health`, and `/metrics` to `http://localhost:8000`.
 
 ### One-liner
 
 ```bash
-make install && make db-init && make run
+cd api && make install && make db-init && make run &
+cd web && npm install && npm run dev
 ```
 
 The API is available at `http://localhost:8000` with interactive Swagger docs at `http://localhost:8000/docs`.
@@ -150,6 +211,32 @@ The API is available at `http://localhost:8000` with interactive Swagger docs at
 ```bash
 curl http://localhost:8000/health
 # {"status":"healthy","version":"1.0.0"}
+```
+
+---
+
+## Web UI
+
+The Vue 3 frontend (`web/`) provides a dark-themed dashboard with full CRUD for all platform resources.
+
+| Page | Route | Features |
+|------|-------|----------|
+| Dashboard | `/` | Pipeline/rule/contract/lineage counts, recent pipelines, severity breakdown |
+| Pipelines | `/pipelines` | CRUD table with inline create/edit form, status badges |
+| Quality Rules | `/quality` | 7 rule types, severity badges, create/edit/delete |
+| Data Contracts | `/contracts` | JSON schema editor, volume/freshness SLA config |
+| Data Lineage | `/lineage` | Create entries, upstream/downstream table lookup |
+| Variance | `/variance` | Interactive schema drift + volume anomaly detection |
+
+**Tech**: Vue 3.5 + Vite 8 + TypeScript (strict) + Vue Router 4 + Axios. All components use `<script setup lang="ts">` with typed refs and API responses.
+
+**API Proxy**: Vite dev server proxies `/api/*` → `http://localhost:8000` so no CORS issues during development.
+
+**Build**:
+
+```bash
+cd web
+npm run build    # Type-checks with vue-tsc, then bundles with Vite
 ```
 
 ---
@@ -224,7 +311,7 @@ All endpoints are prefixed with `/api/v1`. Full interactive documentation is at 
 
 ## Core Modules
 
-### ETL Engine (`src/etl/`)
+### Pipeline Runner (`api/services/pipeline_runner.py`)
 
 Supports three source types and two destination types:
 
@@ -241,7 +328,7 @@ Supports three source types and two destination types:
 
 **Idempotency**: Each pipeline run generates a checksum from the pipeline ID + idempotency key. Duplicate successful runs are skipped automatically.
 
-### Quality Engine (`src/quality/`)
+### Rule Engine (`api/services/rule_engine.py`)
 
 Seven built-in rule types with configurable thresholds:
 
@@ -257,7 +344,7 @@ Seven built-in rule types with configurable thresholds:
 
 Rules that fail beyond their threshold trigger Slack alerts and optionally quarantine failing records (up to 1,000 rows per evaluation).
 
-### Variance Detection (`src/etl/variance.py`)
+### Variance Detection (`api/services/variance.py`)
 
 | Method | Input | Detection |
 |--------|-------|-----------|
@@ -265,7 +352,7 @@ Rules that fail beyond their threshold trigger Slack alerts and optionally quara
 | Volume Anomaly | Current count + historical counts | Flags deviation > threshold (default 50%) |
 | Value Anomaly | Current stats + historical stats | Z-score based outlier detection (default > 3σ) |
 
-### Data Contracts (`src/quality/contracts.py`)
+### Data Contracts (`api/models/contract.py`)
 
 Enforce three types of SLAs per table:
 
@@ -277,7 +364,7 @@ Enforce three types of SLAs per table:
 
 ## Configuration
 
-All settings are loaded from environment variables (`.env` file supported). Key settings:
+All settings are loaded from environment variables (`api/.env` file). Key settings:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -289,13 +376,15 @@ All settings are loaded from environment variables (`.env` file supported). Key 
 | `PROMETHEUS_ENABLED` | `true` | Enable `/metrics` endpoint |
 | `LOG_LEVEL` | `INFO` | Logging level |
 
-For local development, the `.env` uses SQLite (`sqlite+aiosqlite:///./data/app.db`). For production, use PostgreSQL via `asyncpg`.
+For local development, `api/.env` uses SQLite (`sqlite+aiosqlite:///./api/data/app.db`). For production, use PostgreSQL via `asyncpg`.
 
 ---
 
 ## Testing
 
 ```bash
+cd api
+
 # Run all tests
 make test
 
@@ -318,6 +407,8 @@ make test-cov
 ## Docker Deployment
 
 ```bash
+cd api
+
 # Build and start all services
 make docker-build && make docker-up
 
@@ -341,8 +432,10 @@ Services:
 
 ## Makefile Targets
 
+All `make` commands run from inside `api/`:
+
 ```bash
-make help        # Show all available targets
+cd api && make help
 ```
 
 | Target | Description |

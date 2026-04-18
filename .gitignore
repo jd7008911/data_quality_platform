@@ -22,12 +22,16 @@ env/
 .env
 
 # Data
-data/*.csv
-data/*.json
-data/*.parquet
+*.csv
+*.json
+*.parquet
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.*.json
 
 # Logs
-logs/*.log
+*.log
 
 # OS
 .DS_Store
@@ -41,4 +45,12 @@ coverage.xml
 test.db
 
 # Database
-data/*.db
+*.db
+
+# Node
+node_modules/
+.vite/
+
+# Build
+web/dist/
+*.tsbuildinfo
